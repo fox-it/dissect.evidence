@@ -218,7 +218,7 @@ class AsdfWriter(io.RawIOBase):
             timestamp=ts.unix_now(),
             guid=self.guid.bytes_le,
         )
-        header.write(self.fh)
+        self.fh.write(bytes(header))
 
     def _write_block(self, source: BinaryIO, offset: int, size: int, idx: int = 0, base: int = 0) -> None:
         """Write an ASDF block to the destination file-like object.
@@ -262,7 +262,7 @@ class AsdfWriter(io.RawIOBase):
             offset=absolute_offset,
             size=size,
         )
-        block.write(self.fh)
+        self.fh.write(bytes(block))
         data_offset = self.fh.tell()  # Block data location
 
         source_stream = RangeStream(source, offset, size)
@@ -296,7 +296,7 @@ class AsdfWriter(io.RawIOBase):
                     file_offset=file_offset,
                     file_size=file_size,
                 )
-                table_entry.write(self.fh)
+                self.fh.write(bytes(table_entry))
 
     def _write_footer(self) -> None:
         """Write the ASDF footer to the destination file-like object."""
@@ -305,7 +305,7 @@ class AsdfWriter(io.RawIOBase):
             table_offset=self._table_offset,
             sha256=self.fh.digest(),
         )
-        footer.write(self.fh)
+        self.fh.write(bytes(footer))
 
 
 class AsdfSnapshot:
