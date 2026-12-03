@@ -48,6 +48,30 @@ def test_ewf_segmented_find_files(ewf_segmented: list[Path]) -> None:
     _assert_pattern(e.open(), e.size)
 
 
+def test_ewf_table_entries(ewf_single: BinaryIO, tmp_path: Path) -> None:
+    """Test that table entries are stored as an array of 4 byte integers."""
+    table = ewf.Segment(ewf_single).tables[0]
+    offset = table.descriptor.offset + len(ewf.c_ewf.SectionDescriptor) + len(ewf.c_ewf.TableSection)
+
+    ewf_single.seek(offset)
+    expected = ewf.c_ewf.uint32[table.number_of_entries](ewf_single)
+
+    assert table.entries.typecode == "I"
+    assert table.entries.tolist() == expected
+
+    # A table that is cut short raises an EOFError
+    ewf_single.seek(0)
+    path = tmp_path / "image.E01"
+    path.write_bytes(ewf_single.read(offset + 4))
+
+    with path.open("rb") as fh:
+        fh.seek(table.descriptor.offset)
+        short_table = ewf.Section.from_fh(fh)
+
+        with pytest.raises(EOFError):
+            _ = short_table.entries
+
+
 def test_ewf_segment_lru(ewf_segmented: list[Path], monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the LRU cache for open segments works as expected."""
     monkeypatch.setattr(ewf, "MAX_OPEN_SEGMENTS", 2)

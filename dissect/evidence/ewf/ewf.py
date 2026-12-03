@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import codecs
+import sys
 import zlib
+from array import array
 from bisect import bisect_right
 from functools import cached_property, lru_cache
 from pathlib import Path
@@ -446,10 +448,22 @@ class TableSection(Section):
         return c_ewf.TableSection(self.descriptor.fh)
 
     @cached_property
-    def entries(self) -> list[int]:
-        """The table entries."""
+    def entries(self) -> array[int]:
+        """The table entries.
+
+        Stored as an array of 4 byte integers, rather than a list of Python integers, as a table stays in memory
+        for as long as its segment is open.
+        """
         self.descriptor.fh.seek(self.descriptor.offset + len(c_ewf.SectionDescriptor) + len(c_ewf.TableSection))
-        return c_ewf.uint32[self.number_of_entries](self.descriptor.fh)
+        size = self.number_of_entries * 4
+        buf = self.descriptor.fh.read(size)
+        if len(buf) != size:
+            raise EOFError(f"Expected {size} bytes of table entries, got {len(buf)}")
+
+        entries = array("I", buf)
+        if sys.byteorder == "big":
+            entries.byteswap()
+        return entries
 
     @property
     def number_of_entries(self) -> int:
