@@ -50,8 +50,11 @@ class FileStream(AlignedStream):
         self.stream = self.entry.ad1.stream
         self.chunk_size = self.entry.ad1.logical_image.chunk_size
 
-        self.stream.seek(self.entry.entry.zlib_meta)
-        self.chunks = [*c_ad1.FileEntryChunks(self.stream).chunks, self.entry.entry.meta]
+        self.chunks = []
+        # Empty files have no chunk table.
+        if self.entry.entry.size:
+            self.stream.seek(self.entry.entry.zlib_meta)
+            self.chunks = [*c_ad1.FileEntryChunks(self.stream).chunks, self.entry.entry.meta]
 
         super().__init__(self.entry.size, self.chunk_size)
 
